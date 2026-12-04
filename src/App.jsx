@@ -5,6 +5,7 @@ import {
   ArchitectureShowcase,
   Blog,
   Contact,
+  Cursor,
   Experience,
   Hero,
   Marquee,
@@ -47,6 +48,7 @@ const App = () => {
             own z-index says so, which is what puts the mascot (z-30) over the
             sections and under the navbar and the WhatsApp button (both z-40). */}
         <Mascot />
+        <Cursor />
         <WhatsAppButton />
       </div>
     </BrowserRouter>
