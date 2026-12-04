@@ -12,6 +12,7 @@ import Blog from './Blog';
 import WhatsAppButton from './WhatsAppButton';
 import Feedbacks from './Feedbacks';
 import Contact from './Contact';
+import Cursor from './Cursor';
 import Footer from './Footer';
 
 // Canvas scenes are code-split: import them from './canvas/*' where they render,
@@ -33,5 +34,4 @@ export {
   WhatsAppButton,
   Feedbacks,
   Contact,
-  Footer,
-}
+  Footer, Cursor, }
