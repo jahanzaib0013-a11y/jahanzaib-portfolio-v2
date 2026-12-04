@@ -116,6 +116,11 @@ const Mascot = () => {
           <MascotCanvas />
         </Suspense>
       </div>
+      {/* Polite live region so screen-reader users hear the narration without
+          the decorative mascot itself interrupting reading order. */}
+      <div aria-live='polite' className='sr-only'>
+        {walking && stop >= 0 ? TALK[stop].line : ''}
+      </div>
     </div>
   )
 }

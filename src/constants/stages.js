@@ -80,14 +80,18 @@ const PLATES = [
     caption: 'Studio · generated sequence',
     poster: jahanzaib,
     pin: '',
-    // The Grok clip at its native rate: every one of its 145 frames (6.04 s at
-    // 24 fps, 752×416), never upscaled — the source has no more detail to give.
-    // <TheaterScreen /> crossfades neighbours, so the scrub is continuous between
-    // frames as well as across them.
-    frameCount: 145,
+    // The Grok clip upsampled to 48 fps with ffmpeg's motion-compensated
+    // interpolator (`minterpolate=mi_mode=mci:mc_mode=aobmc:me_mode=bidir`),
+    // giving 287 stills for the same 6-second travel (was 145 at native 24 fps).
+    // Halving `pxPerFrame` keeps the scrub distance identical, but every scroll
+    // pixel now crosses two source frames instead of one — so <TheaterScreen />'s
+    // linear crossfade blends stills that are 1/48 s apart, which is dense enough
+    // to read as continuous motion rather than the soft dissolve a 24 fps source
+    // produces. Original 24 fps reel kept as a rollback in `.hero-24fps-backup/`.
+    frameCount: 287,
     frameWidth: 752,
     frameHeight: 416,
-    pxPerFrame: 20,
+    pxPerFrame: 10,
     leadPx: 220,
     washPx: 320,
     cardPx: 260,

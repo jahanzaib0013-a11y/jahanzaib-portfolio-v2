@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 .env
+.vercel
 # Mascot build intermediates: the raw Tripo export is 8 MB and only exists to be
 # optimized from. The committed artifact is src/assets/models/mascot.glb.
 scripts/mascot-work/
