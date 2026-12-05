@@ -214,7 +214,7 @@ const Avatar = ({ gltf, reducedMotion, exit, onSpecs }) => {
   )
 }
 
-const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs }) => {
+const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs, visible = true }) => {
   const [gltf, setGltf] = useState(null)
   const [failed, setFailed] = useState(false)
   const plateRef = useRef(null)
@@ -232,14 +232,39 @@ const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs }) => {
     return () => { cancelled = true }
   }, [onError])
 
+  // Free the scan's GPU memory when the hero unmounts: a 1.8M-tri mesh and its
+  // textures stay resident on the card until explicitly disposed, otherwise a
+  // model swap or route change leaks the whole buffer set.
+  useEffect(() => {
+    return () => {
+      if (!gltf) return
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return
+        o.geometry?.dispose()
+        const mats = Array.isArray(o.material) ? o.material : [o.material]
+        mats.forEach((m) => {
+          if (!m) return
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+            m[k]?.dispose?.()
+          }
+          m.dispose?.()
+        })
+      })
+    }
+  }, [gltf])
+
   if (failed) return null
 
   return (
     <div ref={plateRef} className='relative w-full aspect-square'>
       <Canvas
         camera={{ position: [0, 0, 5], fov: 34 }}
+        // Stop drawing entirely once the hero scrolls away — an off-screen
+        // high-poly scan should cost zero frames. Every other canvas in the app
+        // gates the same way.
+        frameloop={visible ? 'always' : 'never'}
         // Upper bound on resolution; AdaptiveDpr drops below it if frames slip.
-        dpr={[1, 1.75]}
+        dpr={[1, 1.5]}
         gl={{
           alpha: true,
           antialias: true,

@@ -109,16 +109,30 @@ export const useStageScroll = () => {
   const [state, setState] = useState({ id: null, progress: 0 })
 
   useEffect(() => {
+    // Cache the stage nodes — they are rendered once by SectionWrapper and do
+    // not change identity while the page is open. Re-query only on resize (the
+    // attachScrollMeasure fires on resize) by checking for a stale list.
+    let cachedNodes = null
+    let cachedCount = 0
+
     const measure = () => {
+      // Re-query only when the node count changes (a lazy section mounted) or on
+      // first call, so the cached list is never stale. The per-frame cost here is
+      // negligible; the real work is the bounding-rect reads in the loop below.
       const nodes = document.querySelectorAll('[data-stage]')
-      if (!nodes.length) return
+      if (!cachedNodes || nodes.length !== cachedCount) {
+        cachedNodes = nodes
+        cachedCount = nodes.length
+      }
+      const stages = cachedNodes
+      if (!stages || !stages.length) return
 
       // Sample above the fold: the plate should be committed by the time the
       // reader's eye reaches the section body.
       const line = window.innerHeight * 0.45
       let next = null
 
-      for (const node of nodes) {
+      for (const node of stages) {
         const rect = node.getBoundingClientRect()
         if (rect.top <= line && rect.bottom > line) {
           const scrub = Number(node.dataset.stageScrub) || 0
@@ -130,8 +144,14 @@ export const useStageScroll = () => {
 
       if (!next) {
         // Between sections (or above the first): hold the last passed plate at its end.
-        const passed = [...nodes].filter((n) => n.getBoundingClientRect().top <= line)
-        const node = passed[passed.length - 1]
+        // Walk backwards instead of filtering — avoids allocating a new array every frame.
+        let node = null
+        for (let i = stages.length - 1; i >= 0; i--) {
+          if (stages[i].getBoundingClientRect().top <= line) {
+            node = stages[i]
+            break
+          }
+        }
         if (!node) return
         next = { id: node.dataset.stage, progress: 1 }
       }

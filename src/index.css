@@ -69,6 +69,10 @@
 
   .section {
     @apply relative w-full py-20 sm:py-24 lg:py-28 border-t border-rule;
+    /* Below-fold sections skip layout and paint until the browser expects them
+       on screen — a large win on a long single-page site with Three.js canvases. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
   }
 
   .section-head {
@@ -236,6 +240,16 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* Infinite loops: pause rather than near-zero-duration so they don't fire
+     every repaint for nothing. The global clamp above already stops movement —
+     this just saves the compositor cost. */
+  .animate-marquee,
+  .glow-drift,
+  .ken-burns,
+  .caret-blink,
+  .clock-blink {
+    animation-play-state: paused !important;
+  }
 }
 
 /* canvas loader */
@@ -338,6 +352,13 @@
 
 .animate-marquee {
   animation: marquee 60s linear infinite;
+}
+
+/* Pause the loop for visitors who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation-play-state: paused;
+  }
 }
 
 /* Freeze the band under the cursor — an invitation to actually read it. */
@@ -633,6 +654,30 @@
 .type-outline {
   -webkit-text-stroke: 1px #14131a;
   color: transparent;
+  transition: color 0.35s ease, -webkit-text-stroke-color 0.35s ease;
+}
+/* Hovering a hollow word floods it with the house orange until it reads solid. */
+.type-outline:hover {
+  color: #e4572e;
+  -webkit-text-stroke-color: #e4572e;
+}
+/* Inside a dark section, the outline must read against the night surface. */
+[data-tone='dark'] .type-outline {
+  -webkit-text-stroke: 1px #f6f4fa;
+}
+/* Solid word: stroke matches the fill at rest so it reads fully solid, then the
+   fill drains on hover to leave the hollow outline — the mirror of the flood. */
+.type-solid {
+  color: #14131a;
+  -webkit-text-stroke: 1px #14131a;
+  transition: color 0.35s ease;
+}
+.type-solid:hover {
+  color: transparent;
+}
+[data-tone='dark'] .type-solid {
+  color: #f6f4fa;
+  -webkit-text-stroke: 1px #f6f4fa;
 }
 
 /* Micro Ken Burns on the About wipe videos (class applied only when motion is allowed). */
@@ -730,6 +775,9 @@
   transform: translateX(calc(var(--dodge, 0) * 1px));
   width: 200px;
   height: 216px;
+  /* Both left and transform change every frame while he walks. Compositor
+     promotion prevents layout recalc from blocking the main thread. */
+  will-change: left, transform;
 }
 
 /* The WebGL plate. Sized, not intrinsic — the canvas fills its parent and a skinned
@@ -793,5 +841,10 @@
   .mascot-root {
     display: none;
   }
+}
+
+/* ─── Blueprint Reticle Cursor ─────────────────────────────────────────────── */
+.cursor-hidden, .cursor-hidden * {
+  cursor: none !important;
 }
 

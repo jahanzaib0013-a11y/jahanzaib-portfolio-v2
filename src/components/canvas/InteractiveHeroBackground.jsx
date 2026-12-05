@@ -38,6 +38,9 @@ const InteractiveTerrain = ({ exit }) => {
   const { mouse, viewport, camera } = useThree();
   const ROWS = 55, COLS = 55, TOTAL = ROWS * COLS, SPACING = 0.55;
   const glowTexture = useMemo(() => createGlowTexture(), []);
+  // Dispose the canvas texture when the component unmounts — it holds a GPU
+  // texture that the garbage collector will not release on its own.
+  useEffect(() => () => glowTexture.dispose(), [glowTexture]);
   const { positions, initialPositions, colors } = useMemo(() => {
     const pos = new Float32Array(TOTAL * 3);
     const initial = new Float32Array(TOTAL * 3);
@@ -276,8 +279,8 @@ class WebGPUScene {
 
       // Click ripple wave
       // Click ripple: a ring whose radius is driven by the decaying click strength.
-      const toCLick = vec3(ix.sub(clickPos.x), float(0), iz.sub(clickPos.z));
-      const clickDist = toCLick.length();
+      const toClick = vec3(ix.sub(clickPos.x), float(0), iz.sub(clickPos.z));
+      const clickDist = toClick.length();
       const rippleWidth = float(1.8);
       const distFromRing = clickDist.sub(clickStr.mul(12.0)).abs();
       const clickWave = select(

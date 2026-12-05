@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 import { SectionWrapper } from '../hoc'
+import { EASE, DURATION_MICRO } from '../constants/motion'
 import { fadeIn } from '../utils/motion'
 import { useTilt } from '../utils/tilt'
+import { usePinnedStack } from '../utils/pinnedStack'
 import { noHoverDevice, prefersReducedMotion, prefersSaveData } from '../utils/scroll'
 import useVisible from '../utils/useVisible'
 import { projects } from '../constants'
@@ -54,6 +56,31 @@ const ProjectModal = ({ project, onClose, onPrev, onNext }) => {
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
   const [sent, setSent] = useState(false);
+  const modalRef = useRef(null);
+
+  // Focus trap: keep Tab cycling within the modal while it is open.
+  useEffect(() => {
+    const node = modalRef.current;
+    if (!node) return;
+    const focusables = node.querySelectorAll(
+      'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    // Move focus into the dialog on open.
+    first.focus();
+    const trap = (e) => {
+      if (e.key !== 'Tab') return;
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    node.addEventListener('keydown', trap);
+    return () => node.removeEventListener('keydown', trap);
+  }, [project?.name]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -87,10 +114,11 @@ const ProjectModal = ({ project, onClose, onPrev, onNext }) => {
     >
       <motion.div
         initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
-        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.28, ease: EASE }}
         role='dialog'
         aria-modal='true'
         aria-label={`${name} case study`}
+        ref={modalRef}
         onClick={(e) => e.stopPropagation()}
         /* The gallery is night; the case study is a printed sheet pulled out
            of it. data-tone='light' escapes the section's dark token flips. */
@@ -228,7 +256,7 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
   return (
     <motion.article
       variants={fadeIn('up', 'spring', index * 0.08, 0.6)}
-      className={`group h-full [perspective:1200px] ${featured ? 'sm:col-span-2' : ''}`}
+      className={`stack-card group h-full [perspective:1200px] ${featured ? 'sm:col-span-2' : ''}`}
     >
       <div
         ref={cardRef}
@@ -236,7 +264,7 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
       >
       <button
         type='button'
-        onClick={onOpen}
+        onClick={(e) => onOpen(e.currentTarget)}
         aria-label={`Open ${name} case study`}
         className={`relative block w-full bg-ink border-b border-rule overflow-hidden cursor-pointer text-left ${
           featured ? 'h-[240px] lg:h-[380px]' : 'h-[200px]'
@@ -246,21 +274,25 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
       >
         {video ? (
           <>
-            <video ref={videoRef} poster={image} muted loop playsInline preload='metadata' className='w-full h-full object-cover object-top'>
-              <source src={video} type='video/webm' />
+            {/* The demo clips total ~14 MB. Don't fetch a card's webm until it
+                scrolls near the viewport: `preload` drops to 'none' and the
+                <source> isn't emitted, so the poster stands in for free. The
+                hover/touch play paths all wait on the media being present. */}
+            <video ref={videoRef} poster={image} muted loop playsInline preload={cardVisible ? 'metadata' : 'none'} className='w-full h-full object-cover object-top'>
+              {cardVisible && <source src={video} type='video/webm' />}
             </video>
             {/* Hover-revealed cover. On touch the video's own poster attribute
                 already is the still, so the overlay would only be a second copy of
                 the same image — rendered only for visitors whose hover can lift it. */}
             {!touchAuto && (
-              <img src={image} alt='' aria-hidden='true' className='absolute inset-0 w-full h-full object-cover object-top pointer-events-none transition-opacity duration-500 group-hover:opacity-0' />
+              <img src={image} alt='' loading='lazy' aria-hidden='true' className='absolute inset-0 w-full h-full object-cover object-top pointer-events-none transition-opacity duration-500 group-hover:opacity-0' />
             )}
             <span className='absolute bottom-0 left-0 right-0 px-4 py-2.5 bg-gradient-to-t from-ink/85 to-transparent font-mono text-eyebrow uppercase text-white/90'>
               Recorded demo
             </span>
           </>
         ) : (
-          <img src={image} alt={`${name} preview`} className='w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02]' />
+          <img src={image} alt={`${name} preview`} loading='lazy' className='w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02]' />
         )}
       </button>
 
@@ -273,7 +305,7 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
         </p>
 
         <div className='mt-4 flex items-center gap-5 text-[0.8125rem] font-medium'>
-          <button type='button' onClick={onOpen} className='rule-link text-ink hover:text-blueprint cursor-pointer'>
+          <button type='button' onClick={(e) => onOpen(e.currentTarget)} className='rule-link text-ink hover:text-blueprint cursor-pointer'>
             Case study
           </button>
           {live_demo_link && (
@@ -303,12 +335,28 @@ const FILTERS = [
 const Works = () => {
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
+  const triggerRef = useRef(null);
+  const gridRef = useRef(null);
+
+  // Pinned stacked-cards scroll effect on desktop; re-syncs on filter change.
+  usePinnedStack(gridRef, '.stack-card', filter);
 
   const visible = filter === 'all' ? projects : projects.filter((p) => p.category === filter);
   const step = (dir) => {
     if (!selected) return;
     const i = visible.indexOf(selected);
     setSelected(visible[(i + dir + visible.length) % visible.length]);
+  };
+
+  // Return focus to the card that opened the modal when it closes.
+  const openModal = (project, node) => {
+    triggerRef.current = node;
+    setSelected(project);
+  };
+  const closeModal = () => {
+    setSelected(null);
+    // Restore focus after the AnimatePresence exit so the element exists again.
+    requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
   return (
@@ -345,22 +393,26 @@ const Works = () => {
         })}
       </div>
 
+      {/* The pinned host must keep a stable DOM identity: GSAP pin:true reparents
+          this node into a pin-spacer, and a key remount here would make React
+          removeChild a node it no longer owns (NotFoundError). The re-animation
+          on filter change now lives on the cards below. */}
       <motion.div
-        key={filter}
+        ref={gridRef}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className='mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
+        transition={{ duration: DURATION_MICRO, ease: EASE }}
+        className='mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 relative'
       >
         {visible.map((project, index) => (
           <ProjectCard
-            key={project.name}
+            key={`${filter}-${project.name}`}
             {...project}
             index={index}
             /* The first card of the unfiltered view leads the gallery — a wide
                screen in a wall of equal frames breaks the monotony. */
             featured={filter === 'all' && index === 0}
-            onOpen={() => setSelected(project)}
+            onOpen={(node) => openModal(project, node)}
           />
         ))}
       </motion.div>
@@ -372,7 +424,7 @@ const Works = () => {
       )}
 
       <AnimatePresence>
-        {selected && <ProjectModal project={selected} onClose={() => setSelected(null)} onPrev={() => step(-1)} onNext={() => step(1)} />}
+        {selected && <ProjectModal project={selected} onClose={closeModal} onPrev={() => step(-1)} onNext={() => step(1)} />}
       </AnimatePresence>
     </>
   );

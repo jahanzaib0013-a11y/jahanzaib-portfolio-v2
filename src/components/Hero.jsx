@@ -218,6 +218,7 @@ const Hero = () => {
                       reducedMotion={!!reduce}
                       onError={handleModelError}
                       onSpecs={handleSpecs}
+                      visible={!!heroVisible}
                     />
                   </Suspense>
                 )}
