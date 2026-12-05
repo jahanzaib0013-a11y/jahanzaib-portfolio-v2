@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { styles } from '../style'
 import { jahanzaib } from '../assets'
 import { stagePlates } from '../constants/stages'
-import { stageFilmAutoEnabled, usePinActive } from '../utils/scroll'
+import { stageFilmAutoEnabled, heavyMediaEnabled, usePinActive } from '../utils/scroll'
 import useVisible from '../utils/useVisible'
 import StagePin from './StagePin'
 import TheaterScreen from './TheaterScreen'
@@ -78,6 +78,10 @@ const Hero = () => {
     : undefined
   // If the 3D scan can't load, the portrait is still a usable specimen plate.
   const [modelFailed, setModelFailed] = useState(false)
+  // On a metered or slow connection the 1.7 MB GLB is not worth the wait: the
+  // portrait below is a 19 KB WebP and reads as the same plate.
+  const [modelEnabled] = useState(() => heavyMediaEnabled())
+  const modelUnavailable = modelFailed || !modelEnabled
   // Read off the loaded asset itself, so the spec block can never drift from the model.
   const [specs, setSpecs] = useState(null)
 
@@ -86,7 +90,7 @@ const Hero = () => {
   const handleModelError = useCallback(() => setModelFailed(true), [])
   const handleSpecs = useCallback((next) => setSpecs(next), [])
 
-  const caption = modelFailed ? 'Fig. 01' : 'Fig. 01 · 3D scan';
+  const caption = modelUnavailable ? 'Fig. 01' : 'Fig. 01 · 3D scan';
 
   return (
     <>
@@ -200,7 +204,7 @@ const Hero = () => {
             <div data-card style={cardFade}>
             <figure className='w-[220px] sm:w-[264px] [@media(max-height:760px)]:w-[216px]'>
               <Plate>
-                {modelFailed ? (
+                {modelUnavailable ? (
                   <img
                     src={jahanzaib}
                     alt='Portrait of Jahanzaib'
@@ -230,7 +234,7 @@ const Hero = () => {
                   Open to roles
                 </span>
               </figcaption>
-              {!modelFailed && specs && (
+              {!modelUnavailable && specs && (
                 <dl className='mt-4 pt-4 border-t border-rule font-mono text-eyebrow uppercase'>
                   {[
                     ['Geometry', `${count(specs.verts)} verts · ${count(specs.tris)} tris`],
@@ -245,7 +249,7 @@ const Hero = () => {
                   ))}
                 </dl>
               )}
-              {!modelFailed && (
+              {!modelUnavailable && (
                 <span className='sr-only'>
                   Interactive 3D scan of Jahanzaib, facing forward and turning with
                   the cursor.
