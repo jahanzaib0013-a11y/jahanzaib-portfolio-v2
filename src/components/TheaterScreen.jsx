@@ -87,6 +87,12 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
     let drawn = -1
     let cardShown = true
 
+    // The frame fetcher is installed further down (it needs `draw` to repaint),
+    // but `draw` is what moves the fetch window, so it has to be reachable from
+    // here. A no-op until the loader assigns the real scheduler.
+    let focus = 0
+    let schedule = () => {}
+
     // ---- the timeline ----------------------------------------------------------
 
     const levels = (t) => {
@@ -155,6 +161,15 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
       cardShown = showing
 
       const playhead = clamp01((t - lead) / scrub) * (n - 1)
+
+      // Fetch around where the film is *going* (target), not where the eased
+      // playhead has arrived: on a scroll jump the destination frames are the
+      // ones that need to be in memory first.
+      const want = Math.round(clamp01((target - lead) / scrub) * (n - 1))
+      if (want !== focus) {
+        focus = want
+        schedule()
+      }
       // How far through the clip, 0–1, for anything timed to the film itself — the
       // hero copy arrives over the picture piece by piece on this clock.
       root.style.setProperty('--reel', (playhead / (n - 1)).toFixed(4))
@@ -319,29 +334,69 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
     ro?.observe(canvas.parentElement)
     resize()
 
-    // ---- frames, in order, a few at a time ------------------------------------------
+    // ---- frames, on demand around the playhead ------------------------------------------
 
-    let cursor = 0
-    const pump = () => {
-      if (disposed || cursor >= n) return
-      const i = cursor++
-      const img = new Image()
-      img.decoding = 'async'
-      img.onload = () => {
-        if (disposed) return
-        ready[i] = 1
-        // Repaint only if this still is anywhere near what is on screen.
-        const near = clamp01((current - lead) / scrub) * (n - 1)
-        if (Math.abs(i - near) < 2 || i === 0) draw(true)
-        pump()
-      }
-      img.onerror = pump
-      img.src = frameUrl(plate, i + 1)
-      images[i] = img
+    // All 287 stills are ~7.3 MB. Loading them in order before the reader has
+    // scrolled anywhere spends that on frames they may never see. Keep a sliding
+    // window instead: the frame on screen, a short tail behind it, and a longer
+    // run ahead (the auto film walks 24 frames a second; a scrub can jump). Six
+    // requests in flight fills the pipe without flooding the connection. Frames
+    // already fetched stay in `images`, so a rewind costs nothing.
+    const AHEAD = 36
+    const BEHIND = 18
+    const MAX_INFLIGHT = 6
+    let inflight = 0
+
+    // Look ahead first (the film only travels one way on its own), then behind
+    // for a reverse scrub. At the end of the reel the forward run is empty, so
+    // the back window is what keeps a rewind from landing on a stale still.
+    const nextMissing = () => {
+      const to = Math.min(n - 1, focus + AHEAD)
+      for (let i = focus; i <= to; i++) if (!images[i]) return i
+      const from = Math.max(0, focus - BEHIND)
+      for (let i = focus - 1; i >= from; i--) if (!images[i]) return i
+      return -1
     }
-    for (let k = 0; k < 6; k++) pump()
 
-    if (import.meta.env.DEV) window.__theaterReady = () => ready.reduce((s, v) => s + v, 0)
+    const pump = () => {
+      while (!disposed && inflight < MAX_INFLIGHT) {
+        const i = nextMissing()
+        if (i < 0) return
+        inflight++
+        const img = new Image()
+        img.decoding = 'async'
+        // Marked before the request so the scheduler never queues it twice; an
+        // errored frame is simply skipped rather than retried in a loop.
+        images[i] = img
+        img.onload = () => {
+          inflight--
+          if (disposed) return
+          ready[i] = 1
+          // Repaint when the arriving still is near what is on screen. On a jump
+          // that means the destination neighbourhood, so the old picture is
+          // replaced as soon as its replacement lands.
+          const near = clamp01((current - lead) / scrub) * (n - 1)
+          if (Math.abs(i - near) <= 8) draw(true)
+          pump()
+        }
+        img.onerror = () => {
+          inflight--
+          pump()
+        }
+        img.src = frameUrl(plate, i + 1)
+      }
+    }
+    schedule = pump
+    pump()
+
+    if (import.meta.env.DEV) {
+      window.__theaterReady = () => ready.reduce((s, v) => s + v, 0)
+      window.__theaterWindow = () => ({
+        focus,
+        from: Math.max(0, focus - BEHIND),
+        to: Math.min(n - 1, focus + AHEAD),
+      })
+    }
 
     return () => {
       disposed = true

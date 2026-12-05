@@ -17,6 +17,26 @@ export const prefersReducedMotion = () =>
 export const prefersSaveData = () =>
   typeof window !== 'undefined' && !!navigator.connection?.saveData
 
+/**
+ * Whether this connection and device can afford the optional heavy media — the
+ * 3D scan (1.7 MB GLB + decoder), the project demo clips, the film. Everything
+ * behind this flag has a still fallback that is a few KB, so a slow or metered
+ * visitor gets the same page without the downloads.
+ */
+export const heavyMediaEnabled = () => {
+  if (typeof window === 'undefined') return true
+  if (prefersSaveData()) return false
+  const conn = navigator.connection
+  if (conn) {
+    if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g') {
+      return false
+    }
+    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 2) return false
+  }
+  if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 2) return false
+  return true
+}
+
 /** Touch-first devices. Anything on this page that a hover reveals has to reveal itself instead. */
 export const noHoverDevice = () =>
   typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches
@@ -46,11 +66,16 @@ export const stageScrubEnabled = () => {
 /**
  * The touch counterpart of the scrub rule, for the hero film and the looping
  * background plates: narrow, calm and unmetered, all three or nothing.
+ *
+ * "Unmetered" needs a real check. The film streams 287 stills while it plays,
+ * so a 3G pipe or a 1 GB handset would spend the whole pass buffering and show
+ * a stuttering canvas. Those visitors get the static hero (card, copy, poster)
+ * instead — the same scene reduced-motion users already receive.
  */
 export const stageFilmAutoEnabled = () => {
   if (typeof window === 'undefined') return false
   if (prefersReducedMotion()) return false
-  if (prefersSaveData()) return false
+  if (!heavyMediaEnabled()) return false
   return window.matchMedia('(max-width: 899px)').matches
 }
 
