@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 
 import { fadeIn } from '../utils/motion'
 import { motionGated } from '../utils/gsapClient'
+import wipeReveal01 from '../assets/videos/wipe-reveal-01.mp4'
+import wipeReveal02 from '../assets/videos/wipe-reveal-02.mp4'
 
 
 import { SectionWrapper } from '../hoc'
@@ -50,11 +53,52 @@ const STATS = [
 // until their real recordings exist. A 'mock' entry swaps to a 'video'/'image'
 // entry in one line — nothing else reads this list.
 const WIPE_MEDIA = [
-  { type: 'video', src: '/assets/wipe-reveal-01.mp4' },
-  { type: 'video', src: '/assets/wipe-reveal-02.mp4', fit: 'blurred' },
+  { type: 'video', src: wipeReveal01 },
+  { type: 'video', src: wipeReveal02, fit: 'blurred' },
   { type: 'mock', variant: 'terminal', seed: 'agentic-runs' },
   { type: 'mock', variant: 'blueprint', seed: 'system-design' },
 ]
+
+// The wipe clips are background texture for a section far below the fold, yet
+// `autoplay` makes the browser fetch them during the hero's first paint. Hold
+// the source back until About is within 600px: the initial page never pays for
+// the clips, and they are ready before the reader can wipe the canvas.
+const LazyVideo = ({ src, className }) => {
+  const ref = useRef(null)
+  const [armed, setArmed] = useState(false)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setArmed(true)
+      return
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setArmed(true)
+        io.disconnect()
+      },
+      { rootMargin: '600px 0px' },
+    )
+    io.observe(node)
+    return () => io.disconnect()
+  }, [])
+
+  return (
+    <video
+      ref={ref}
+      src={armed ? src : undefined}
+      autoPlay={armed}
+      muted
+      loop
+      playsInline
+      preload='none'
+      className={className}
+      aria-hidden='true'
+    />
+  )
+}
 
 const About = () => {
   return (
@@ -120,26 +164,16 @@ const About = () => {
                 {WIPE_MEDIA[i].type === 'video' ? (
                   <>
                     {WIPE_MEDIA[i].fit === 'blurred' && (
-                      <video
+                      <LazyVideo
                         src={WIPE_MEDIA[i].src}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
                         className='pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl'
-                        aria-hidden='true'
                       />
                     )}
-                    <video
+                    <LazyVideo
                       src={WIPE_MEDIA[i].src}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
                       className={`pointer-events-none absolute inset-0 w-full h-full ${
                         WIPE_MEDIA[i].fit === 'blurred' ? 'object-contain' : 'object-cover'
                       } ${WIPE_MEDIA[i].fit !== 'blurred' && motionGated() ? 'ken-burns' : ''}`}
-                      aria-hidden='true'
                     />
                   </>
                 ) : WIPE_MEDIA[i].type === 'mock' ? (

@@ -6,7 +6,7 @@ import { EASE, DURATION_MICRO } from '../constants/motion'
 import { fadeIn } from '../utils/motion'
 import { useTilt } from '../utils/tilt'
 import { usePinnedStack } from '../utils/pinnedStack'
-import { noHoverDevice, prefersReducedMotion, prefersSaveData } from '../utils/scroll'
+import { noHoverDevice, prefersReducedMotion, heavyMediaEnabled } from '../utils/scroll'
 import useVisible from '../utils/useVisible'
 import { projects } from '../constants'
 import SectionHead from './SectionHead'
@@ -243,7 +243,8 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
   // fire — so the demo plays itself while the card is on screen instead. Evaluated
   // once: a visitor does not grow a hover mid-visit. `initial: false` keeps play()
   // from firing for every card at mount, before the observer has looked.
-  const [touchAuto] = useState(() => noHoverDevice() && !prefersReducedMotion() && !prefersSaveData());
+  const [canHover] = useState(() => !noHoverDevice());
+  const [touchAuto] = useState(() => !canHover && !prefersReducedMotion() && heavyMediaEnabled());
   const cardVisible = useVisible(cardRef, '200px', false);
   useEffect(() => {
     if (!touchAuto || !video) return;
@@ -278,13 +279,13 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
                 scrolls near the viewport: `preload` drops to 'none' and the
                 <source> isn't emitted, so the poster stands in for free. The
                 hover/touch play paths all wait on the media being present. */}
-            <video ref={videoRef} poster={image} muted loop playsInline preload={cardVisible ? 'metadata' : 'none'} className='w-full h-full object-cover object-top'>
-              {cardVisible && <source src={video} type='video/webm' />}
+            <video ref={videoRef} poster={cardVisible ? image : undefined} muted loop playsInline preload={cardVisible ? 'metadata' : 'none'} className='w-full h-full object-cover object-top'>
+              {cardVisible && (canHover || touchAuto) && <source src={video} type='video/webm' />}
             </video>
             {/* Hover-revealed cover. On touch the video's own poster attribute
                 already is the still, so the overlay would only be a second copy of
                 the same image — rendered only for visitors whose hover can lift it. */}
-            {!touchAuto && (
+            {canHover && (
               <img src={image} alt='' loading='lazy' aria-hidden='true' className='absolute inset-0 w-full h-full object-cover object-top pointer-events-none transition-opacity duration-500 group-hover:opacity-0' />
             )}
             <span className='absolute bottom-0 left-0 right-0 px-4 py-2.5 bg-gradient-to-t from-ink/85 to-transparent font-mono text-eyebrow uppercase text-white/90'>
