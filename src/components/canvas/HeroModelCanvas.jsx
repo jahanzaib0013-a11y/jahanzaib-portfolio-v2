@@ -42,6 +42,39 @@ const loadGLB = (url) =>
 
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3)
 
+// Once the scan has settled its motion is slow - a 0.5 rad/s sway, a damped
+// pointer follow - so 30 frames a second reads the same as 60 at half the GPU
+// cost. The reveal keeps the full rate; the switch happens after it.
+const SETTLE_MS = 2000
+const SETTLE_FPS = 30
+
+/**
+ * Asks the canvas to draw at a fixed rate instead of the display's refresh rate.
+ * In 'demand' mode nothing is drawn unless invalidated, so this rAF loop is the
+ * frame clock: it invalidates at most once per interval and lets the rest of the
+ * display frames pass. Only runs while enabled.
+ */
+const FramePacer = ({ fps, enabled }) => {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    if (!enabled) return undefined
+    const interval = 1000 / fps
+    let raf = 0
+    let last = 0
+    const loop = (now) => {
+      if (now - last >= interval) {
+        last = now
+        invalidate()
+        if (import.meta.env.DEV) window.__heroFrames = (window.__heroFrames || 0) + 1
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [fps, enabled, invalidate])
+  return null
+}
+
 const Avatar = ({ gltf, reducedMotion, exit, onSpecs }) => {
   const group = useRef()
   const pointer = useWindowPointer()
@@ -219,6 +252,15 @@ const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs, visible = tr
   const [failed, setFailed] = useState(false)
   const plateRef = useRef(null)
   const exit = useExitProgress(plateRef)
+  // One-way switch: full-rate reveal first, then the paced idle. The flip
+  // re-renders once, and never while the reader is scrolling.
+  const [paced, setPaced] = useState(false)
+
+  useEffect(() => {
+    if (!visible || paced) return undefined
+    const id = window.setTimeout(() => setPaced(true), SETTLE_MS)
+    return () => window.clearTimeout(id)
+  }, [visible, paced])
 
   useEffect(() => {
     let cancelled = false
@@ -261,8 +303,8 @@ const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs, visible = tr
         camera={{ position: [0, 0, 5], fov: 34 }}
         // Stop drawing entirely once the hero scrolls away — an off-screen
         // high-poly scan should cost zero frames. Every other canvas in the app
-        // gates the same way.
-        frameloop={visible ? 'always' : 'never'}
+        // gates the same way. After the reveal, draw at a fixed rate instead.
+        frameloop={!visible ? 'never' : paced ? 'demand' : 'always'}
         // Upper bound on resolution; AdaptiveDpr drops below it if frames slip.
         dpr={[1, 1.5]}
         gl={{
@@ -284,9 +326,12 @@ const HeroModelCanvas = ({ reducedMotion = false, onError, onSpecs, visible = tr
         <hemisphereLight args={['#ffffff', '#c9c6d4', 0.7]} />
         <directionalLight position={[2.5, 3, 4]} intensity={1.35} />
         <directionalLight position={[-3, -1, -2]} intensity={0.4} />
-        {/* Frame-time watchdog: ~18 ms budget, then shed resolution instead of stuttering. */}
-        <PerformanceMonitor ms={18} factor={1} />
-        <AdaptiveDpr />
+        {/* Frame-time watchdog: ~18 ms budget, then shed resolution instead of
+            stuttering. Only while the reveal runs at full rate - in the paced
+            idle a 30 fps clock would read as a decline and shed DPR for nothing. */}
+        {!paced && <PerformanceMonitor ms={18} factor={1} />}
+        {!paced && <AdaptiveDpr />}
+        <FramePacer fps={SETTLE_FPS} enabled={visible && paced} />
         {gltf && <Avatar gltf={gltf} reducedMotion={reducedMotion} exit={exit} onSpecs={onSpecs} />}
       </Canvas>
     </div>

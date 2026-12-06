@@ -16,16 +16,16 @@ import { gsap, motionGated } from '../utils/gsapClient'
  */
 
 // ─── Sizing & timing ──────────────────────────────────────────────────────────
-const IDLE = 30 // default reticle size, centred on the pointer
-const LINE_LAG = { duration: 0.4, ease: 'power3.out' }
-const SNAP = { duration: 0.4, ease: 'power3.out' }
+const IDLE = 14 // default reticle size, centred on the pointer
+const LINE_LAG = { duration: 0.18, ease: 'power3.out' }
+const SNAP = { duration: 0.28, ease: 'power3.out' }
 // Only enclose reasonably compact targets; big sections keep the idle reticle
 // so the readout still snaps to them but the box never swallows the screen.
 const MAX_W = 560
 const MAX_H = 420
 
 function targetInfo(el) {
-  if (!el) return null
+  if (!el || typeof el.closest !== 'function') return null
   const tag = el.closest('[data-cursor], a, button, input, select, .stack-card, .reticle-target')
   if (!tag) return null
   const rect = tag.getBoundingClientRect()
@@ -89,25 +89,15 @@ const Cursor = () => {
 
       const info = targetInfo(ptarget)
 
-      if (info && info.compact) {
-        // Enclose the target.
-        if (hovered !== info.el) {
-          hovered = info.el
-          gsap.to(box, { width: info.rect.width, height: info.rect.height, ...SNAP })
-        }
-        boxX(info.rect.left)
-        boxY(info.rect.top)
-        label.textContent = `${Math.round(info.rect.width)} × ${Math.round(info.rect.height)}`
-      } else {
-        // Idle reticle centred on the pointer.
-        if (hovered) {
-          hovered = null
-          gsap.to(box, { width: IDLE, height: IDLE, ...SNAP })
-        }
-        boxX(px - IDLE / 2)
-        boxY(py - IDLE / 2)
-        label.textContent = `${Math.round(px)} · ${Math.round(py)}`
-      }
+      // Always the same tiny square, centred on the pointer: it measures the
+      // target in the readout, it never grows to enclose it.
+      hovered = info && info.compact ? info.el : null
+      boxX(px - IDLE / 2)
+      boxY(py - IDLE / 2)
+      label.textContent =
+        info && info.compact
+          ? `${Math.round(info.rect.width)} × ${Math.round(info.rect.height)}`
+          : `${Math.round(px)} · ${Math.round(py)}`
     }
 
     const onMove = (e) => {
@@ -159,10 +149,10 @@ const Cursor = () => {
 
       {/* Measurement box with L-shaped corner brackets */}
       <div ref={boxRef} className="absolute left-0 top-0 text-white">
-        <span className='absolute left-0 top-0 h-3 w-3 border-t-2 border-l-2 border-current' />
-        <span className='absolute right-0 top-0 h-3 w-3 border-t-2 border-r-2 border-current' />
-        <span className='absolute left-0 bottom-0 h-3 w-3 border-b-2 border-l-2 border-current' />
-        <span className='absolute right-0 bottom-0 h-3 w-3 border-b-2 border-r-2 border-current' />
+        <span className='absolute left-0 top-0 h-2 w-2 border-t border-l border-current' />
+        <span className='absolute right-0 top-0 h-2 w-2 border-t border-r border-current' />
+        <span className='absolute left-0 bottom-0 h-2 w-2 border-b border-l border-current' />
+        <span className='absolute right-0 bottom-0 h-2 w-2 border-b border-r border-current' />
         <span
           ref={labelRef}
           className='absolute left-0 -top-4 whitespace-nowrap font-mono text-[0.55rem] tracking-widest tabular-nums'
@@ -171,8 +161,8 @@ const Cursor = () => {
 
       {/* Exact-point crosshair */}
       <div ref={plusRef} className="absolute left-0 top-0 flex items-center justify-center text-white">
-        <span className="absolute h-3 w-px bg-current" />
-        <span className="absolute h-px w-3 bg-current" />
+        <span className="absolute h-2 w-px bg-current" />
+        <span className="absolute h-px w-2 bg-current" />
       </div>
     </div>
   )

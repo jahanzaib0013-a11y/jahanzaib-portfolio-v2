@@ -137,7 +137,7 @@ const ProjectModal = ({ project, onClose, onPrev, onNext }) => {
         <div className='bg-ink'>
           {video ? (
             <video key={video} poster={image} controls autoPlay muted loop playsInline className='w-full max-h-[52vh] object-contain'>
-              <source src={video} type='video/webm' />
+              <source src={video} type='video/mp4' />
             </video>
           ) : (
             <img src={image} alt={`${name} preview`} className='w-full max-h-[52vh] object-contain' />
@@ -245,14 +245,27 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
   // from firing for every card at mount, before the observer has looked.
   const [canHover] = useState(() => !noHoverDevice());
   const [touchAuto] = useState(() => !canHover && !prefersReducedMotion() && heavyMediaEnabled());
+  const [hovered, setHovered] = useState(false);
+  // Once a desktop card has been hovered, keep its source mounted so a second
+  // hover is instant. The clip still does not load until the first hover.
+  const [armed, setArmed] = useState(false);
   const cardVisible = useVisible(cardRef, '200px', false);
+  // On touch, only the card in the middle of the viewport autoplays. The old
+  // 200px margin armed two or three cards at once and spent the whole demo
+  // budget before the reader had looked at any of them. The -35% band is the
+  // middle 30% of the screen: a tall card can still cross it, but two adjacent
+  // cards cannot both sit inside it.
+  const inFocus = useVisible(cardRef, '-35% 0px -35% 0px', false);
+  const active = canHover ? hovered : touchAuto && inFocus;
+  const sourceOn = canHover ? armed : touchAuto && inFocus;
+
   useEffect(() => {
-    if (!touchAuto || !video) return;
+    if (!video) return;
     const node = videoRef.current;
     if (!node) return;
-    if (cardVisible) node.play().catch(() => {});
+    if (active) node.play().catch(() => {});
     else node.pause();
-  }, [touchAuto, video, cardVisible]);
+  }, [active, video]);
 
   return (
     <motion.article
@@ -270,22 +283,29 @@ const ProjectCard = ({ index, featured, name, description, tags, image, video, s
         className={`relative block w-full bg-ink border-b border-rule overflow-hidden cursor-pointer text-left ${
           featured ? 'h-[240px] lg:h-[380px]' : 'h-[200px]'
         }`}
-        onMouseEnter={() => videoRef.current?.play()}
-        onMouseLeave={() => videoRef.current?.pause()}
+        onMouseEnter={() => {
+          if (!canHover) return;
+          setHovered(true);
+          setArmed(true);
+        }}
+        onMouseLeave={() => {
+          if (!canHover) return;
+          setHovered(false);
+        }}
       >
         {video ? (
           <>
-            {/* The demo clips total ~14 MB. Don't fetch a card's webm until it
-                scrolls near the viewport: `preload` drops to 'none' and the
-                <source> isn't emitted, so the poster stands in for free. The
-                hover/touch play paths all wait on the media being present. */}
-            <video ref={videoRef} poster={cardVisible ? image : undefined} muted loop playsInline preload={cardVisible ? 'metadata' : 'none'} className='w-full h-full object-cover object-top'>
-              {cardVisible && (canHover || touchAuto) && <source src={video} type='video/webm' />}
+            {/* The five demos are ~3.5 MB after compression. The poster is a
+                15-25 KB WebP; the video itself is only armed on hover (desktop)
+                or when the card is centred (touch). `preload='none'` means even
+                an armed card costs nothing until play() is called. */}
+            <video ref={videoRef} poster={cardVisible ? image : undefined} muted loop playsInline preload='none' className='w-full h-full object-cover object-top'>
+              {sourceOn && <source src={video} type='video/mp4' />}
             </video>
             {/* Hover-revealed cover. On touch the video's own poster attribute
                 already is the still, so the overlay would only be a second copy of
                 the same image — rendered only for visitors whose hover can lift it. */}
-            {canHover && (
+            {cardVisible && canHover && (
               <img src={image} alt='' loading='lazy' aria-hidden='true' className='absolute inset-0 w-full h-full object-cover object-top pointer-events-none transition-opacity duration-500 group-hover:opacity-0' />
             )}
             <span className='absolute bottom-0 left-0 right-0 px-4 py-2.5 bg-gradient-to-t from-ink/85 to-transparent font-mono text-eyebrow uppercase text-white/90'>

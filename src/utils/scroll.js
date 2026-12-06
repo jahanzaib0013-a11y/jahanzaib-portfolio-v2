@@ -31,7 +31,10 @@ export const heavyMediaEnabled = () => {
     if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g') {
       return false
     }
-    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 2) return false
+    // `downlink` is deliberately not consulted: Chrome's estimate is often
+    // conservative while the page is still loading, and a fast connection can
+    // report < 2 Mbps for the first second — enough to switch the 3D scan off
+    // for the whole visit. effectiveType is the stable signal.
   }
   if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 2) return false
   return true

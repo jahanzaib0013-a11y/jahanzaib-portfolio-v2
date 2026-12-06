@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion, useScroll, useSpring } from 'framer-motion'
+import { Link, useLocation } from 'react-router-dom'
 
 import { styles } from '../style'
 import { navLinks } from '../constants/index'
@@ -9,6 +10,11 @@ const Navbar = () => {
   const [active, setActive] = useState('')
   const [toggle, setToggle] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // On the blog routes the sections are not on screen; their links have to
+  // point back at the homepage's anchors.
+  const { pathname } = useLocation()
+  const onHome = pathname === '/'
+  const sectionHref = (id) => (onHome ? `#${id}` : `/#${id}`)
 
   // The header strip is 64px; anything living inside it gets to pick the
   // navbar's palette. The hero already dims the room itself (`house-dark`,
@@ -86,13 +92,12 @@ const Navbar = () => {
       }`}
     >
       <nav className={`${styles.shell} ${styles.paddingX} flex justify-between items-center h-16`}>
-        <a
-          href={import.meta.env.BASE_URL}
+        <Link
+          to='/'
           className='flex items-baseline gap-2.5 group'
-          onClick={(e) => {
-            e.preventDefault()
+          onClick={() => {
             setActive('')
-            window.scrollTo({ top: 0, behavior: 'smooth' })
+            if (onHome) window.scrollTo({ top: 0, behavior: 'smooth' })
           }}
         >
           <span className='font-display text-[0.9375rem] font-bold tracking-[-0.01em] text-ink'>
@@ -101,7 +106,7 @@ const Navbar = () => {
           <span className='hidden xs:inline font-mono text-eyebrow uppercase text-mute group-hover:text-blueprint transition-colors duration-200'>
             AI Engineer
           </span>
-        </a>
+        </Link>
 
         {/* Desktop links */}
         <ul className='hidden lg:flex items-center gap-8'>
@@ -109,8 +114,8 @@ const Navbar = () => {
             const isActive = active === nav.title
             return (
               <li key={nav.id}>
-                <a
-                  href={`#${nav.id}`}
+                <Link
+                  to={sectionHref(nav.id)}
                   onClick={() => setActive(nav.title)}
                   aria-current={isActive ? 'true' : undefined}
                   className={`relative font-mono text-eyebrow uppercase pb-1 transition-colors duration-200 ${
@@ -124,7 +129,7 @@ const Navbar = () => {
                     }`}
                     aria-hidden='true'
                   />
-                </a>
+                </Link>
               </li>
             )
           })}
@@ -180,8 +185,8 @@ const Navbar = () => {
           <ul className={`${styles.shell} ${styles.paddingX} py-2`}>
             {navLinks.map((nav) => (
               <li key={nav.id} className='border-b border-rule last:border-b-0'>
-                <a
-                  href={`#${nav.id}`}
+                <Link
+                  to={sectionHref(nav.id)}
                   onClick={() => {
                     setToggle(false)
                     setActive(nav.title)
@@ -189,7 +194,7 @@ const Navbar = () => {
                   className='block py-4 font-mono text-label uppercase text-ink'
                 >
                   {nav.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

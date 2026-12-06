@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 
 import { SOCIALS } from './icons/SocialIcons';
 
@@ -93,9 +94,9 @@ const Footer = () => {
           <p className='font-mono text-eyebrow uppercase text-mute'>Index</p>
           <div className='mt-3 flex flex-wrap gap-x-5 gap-y-2 text-label font-medium text-graphite md:justify-end'>
             {NAV.map((n) => (
-              <a key={n.id} href={`#${n.id}`} className='rule-link hover:text-ink transition-colors'>
+              <Link key={n.id} to={`/#${n.id}`} className='rule-link hover:text-ink transition-colors'>
                 {n.label}
-              </a>
+              </Link>
             ))}
           </div>
           <p className='mt-5 font-mono text-eyebrow uppercase text-mute'>

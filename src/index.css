@@ -69,10 +69,11 @@
 
   .section {
     @apply relative w-full py-20 sm:py-24 lg:py-28 border-t border-rule;
-    /* Below-fold sections skip layout and paint until the browser expects them
-       on screen — a large win on a long single-page site with Three.js canvases. */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 600px;
+    /* No content-visibility here: with a guessed intrinsic size the document
+       height changes as each section first renders, so the scrollbar jumps
+       under the reader - the "stuck, then jump" feel. Layout/paint isolation
+       without size skipping keeps the scroll stable. */
+    contain: layout paint;
   }
 
   .section-head {
@@ -750,10 +751,11 @@
 .mascot-root {
   position: fixed;
   right: 0;
-  bottom: 8px;
+  bottom: 0;
   left: 0;
   z-index: 30;
-  height: 216px;
+  /* The scaled plate is 110x119, with its feet on the viewport's bottom edge. */
+  height: 130px;
   pointer-events: none;
   transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -771,21 +773,42 @@
 .mascot-runner {
   position: absolute;
   bottom: 0;
-  left: calc(24px + var(--rail, 0) * (100vw - 320px));
+  left: calc(16px + var(--rail, 0) * (100vw - 246px));
   transform: translateX(calc(var(--dodge, 0) * 1px));
-  width: 200px;
-  height: 216px;
+  width: 110px;
+  height: 119px;
   /* Both left and transform change every frame while he walks. Compositor
      promotion prevents layout recalc from blocking the main thread. */
   will-change: left, transform;
 }
 
+/* Ground shadow. The mesh has its own transparent floor padding, so this is
+   what makes him read as standing on the page's bottom edge. Painted before
+   the plate, never over his feet. */
+.mascot-runner::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 104px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(20, 19, 26, 0.22), rgba(20, 19, 26, 0) 70%);
+}
+
 /* The WebGL plate. Sized, not intrinsic — the canvas fills its parent and a skinned
-   mesh has no natural dimensions. */
+   mesh has no natural dimensions. Drawn at 200x216, shown at 55%: the offset
+   drops the plate by its transparent floor padding plus the measured gap, so his
+   feet meet the ground. */
 .mascot-plate {
-  position: relative;
+  position: absolute;
+  bottom: -33px;
+  left: 0;
   width: 200px;
   height: 216px;
+  transform: scale(0.55);
+  transform-origin: bottom left;
 }
 
 /* Speech cloud. Keyed per section in Mascot.jsx, so the pop replays at every stop. */
@@ -794,17 +817,17 @@
   bottom: calc(100% + 2px);
   left: 50%;
   width: max-content;
-  max-width: 236px;
+  max-width: 200px;
   margin: 0;
-  padding: 11px 15px;
-  border-radius: 18px 20px 18px 22px;
+  padding: 8px 11px;
+  border-radius: 14px 15px 14px 16px;
   background: #ffffff;
   box-shadow:
     0 2px 4px rgba(20, 19, 26, 0.05),
     0 22px 44px -28px rgba(20, 19, 26, 0.32);
   color: #14131a;
   font-family: 'IBM Plex Sans', sans-serif;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.45;
   text-align: center;
   transform: translateX(-50%);
@@ -817,13 +840,13 @@
   position: absolute;
   top: 100%;
   left: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: 3px;
-  margin-left: -6px;
+  width: 8px;
+  height: 8px;
+  margin-top: 2px;
+  margin-left: -4px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 11px 0 -3px #ffffff;
+  box-shadow: 0 7px 0 -2px #ffffff;
 }
 
 @keyframes mascot-pop {

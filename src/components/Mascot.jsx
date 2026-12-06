@@ -29,6 +29,8 @@ const TALK = [
   { id: 'experience', line: 'Where I have worked, and what I took from it.' },
   { id: 'work', line: 'Selected work — real projects with real numbers.' },
   { id: 'blog', line: 'I write this down so you can skip my mistakes.' },
+  { id: 'collaboration', line: 'How I build with Claude, and the GitHub threads that come next.' },
+  { id: 'discussions', line: 'The threads I open, and the tools that come out of them.' },
   { id: 'contact', line: 'Last stop. Say hello, I answer fast.' },
 ]
 
@@ -93,6 +95,36 @@ const Mascot = () => {
     if (walking) setStarted(true)
   }, [walking])
 
+  // Dwell: when the reader stops scrolling to stay in a section, he steps off
+  // the rail - and stays off for the rest of that section. Only leaving it
+  // (the active stage id changes) brings him back.
+  const [dwell, setDwell] = useState(false)
+  const hiddenFor = useRef(null)
+  const idRef = useRef(id)
+  useEffect(() => {
+    idRef.current = id
+  }, [id])
+  useEffect(() => {
+    if (!enabled || !started || dwell) return undefined
+    let timer = 0
+    const arm = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        hiddenFor.current = idRef.current
+        setDwell(true)
+      }, 2600)
+    }
+    arm()
+    const detach = attachScrollMeasure(arm)
+    return () => {
+      detach()
+      window.clearTimeout(timer)
+    }
+  }, [enabled, started, dwell])
+  useEffect(() => {
+    if (dwell && id !== hiddenFor.current) setDwell(false)
+  }, [id, dwell])
+
   // 0 at About, 1 by the Footer: one stop each, eased inside it by section progress.
   const rail = stop >= 0 ? (stop + clamp01(progress)) / TALK.length : 0
 
@@ -106,7 +138,7 @@ const Mascot = () => {
   if (!enabled || !started) return null
 
   return (
-    <div className={`mascot-root${walking ? '' : ' is-off'}`} aria-hidden='true'>
+    <div className={`mascot-root${walking && !dwell ? '' : ' is-off'}`} aria-hidden='true'>
       <div className='mascot-runner' ref={runnerRef} style={{ '--rail': rail }}>
         {/* Keyed so the cloud replays its pop on every new stop. */}
         <p className='mascot-cloud' key={stop >= 0 ? id : 'idle'}>

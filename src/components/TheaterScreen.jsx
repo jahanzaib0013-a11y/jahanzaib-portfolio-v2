@@ -87,6 +87,23 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
     let drawn = -1
     let cardShown = true
 
+    // The levels below are written to <html> as CSS variables every frame, and
+    // each write invalidates style for the whole document. During the eased
+    // settle they change by fractions of a value that nobody can see, so skip
+    // the write when the rounded value is unchanged.
+    const written = {}
+    const setVar = (name, value) => {
+      if (written[name] === value) return
+      written[name] = value
+      root.style.setProperty(name, value)
+    }
+    let dark = null
+    let away = null
+    const setClass = (name, on) => {
+      if (on) root.classList.add(name)
+      else root.classList.remove(name)
+    }
+
     // The frame fetcher is installed further down (it needs `draw` to repaint),
     // but `draw` is what moves the fetch window, so it has to be reachable from
     // here. A no-op until the loader assigns the real scheduler.
@@ -148,12 +165,18 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
     const draw = (force) => {
       const t = current
       const { house, washed, cardIn, terrain } = levels(t)
-      root.style.setProperty('--house', house.toFixed(4))
-      root.style.setProperty('--wash', washed.toFixed(4))
-      root.style.setProperty('--card', cardIn.toFixed(4))
-      root.style.setProperty('--terrain', terrain.toFixed(4))
-      root.classList.toggle('house-dark', house > 0.5)
-      root.classList.toggle('card-away', cardIn < 0.5)
+      setVar('--house', house.toFixed(4))
+      setVar('--wash', washed.toFixed(4))
+      setVar('--card', cardIn.toFixed(4))
+      setVar('--terrain', terrain.toFixed(4))
+      if (dark !== house > 0.5) {
+        dark = house > 0.5
+        setClass('house-dark', dark)
+      }
+      if (away !== cardIn < 0.5) {
+        away = cardIn < 0.5
+        setClass('card-away', away)
+      }
 
       // The scan re-builds itself as the card comes back after the film.
       const showing = cardIn > 0.15
@@ -172,7 +195,7 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
       }
       // How far through the clip, 0–1, for anything timed to the film itself — the
       // hero copy arrives over the picture piece by piece on this clock.
-      root.style.setProperty('--reel', (playhead / (n - 1)).toFixed(4))
+      setVar('--reel', (playhead / (n - 1)).toFixed(4))
 
       // Past the last frame nothing in the picture changes; don't repaint it.
       if (force || Math.abs(playhead - drawn) > 0.0005) {
@@ -251,7 +274,12 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
       }
 
       let elapsed = 0
-      let autoLast = 0
+      // Wall clock, not accumulated frame deltas: the intro takes the same
+      // seconds on a fast screen and a struggling one (it drops frames instead
+      // of stretching to minutes). Rebased on every start, so a paused pass
+      // resumes where it stopped.
+      let elapsedAtStart = 0
+      let startedAt = 0
       let autoFrame = 0
       // Latched when the one forward pass is over, never cleared: rewinding the
       // film must not "unfinish" it, or a pause/resume flip could restart the
@@ -262,9 +290,7 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
       // same eased `step()` the scrub path uses, so the film reads identically.
       const tick = (now) => {
         autoFrame = 0
-        const dt = Math.min((now - autoLast) / 1000, 0.05)
-        autoLast = now
-        elapsed = Math.min(elapsed + dt, total)
+        elapsed = Math.min(elapsedAtStart + (now - startedAt) / 1000, total)
         if (elapsed >= total) finished = true
         target = travelAt(elapsed)
         kick()
@@ -274,10 +300,12 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
       stopClock = () => {
         if (autoFrame) window.cancelAnimationFrame(autoFrame)
         autoFrame = 0
+        elapsedAtStart = elapsed
       }
       const startClock = () => {
         if (disposed || autoFrame || finished) return
-        autoLast = performance.now()
+        elapsedAtStart = elapsed
+        startedAt = performance.now()
         autoFrame = window.requestAnimationFrame(tick)
       }
 
@@ -323,7 +351,11 @@ const TheaterScreen = ({ plate, auto = false, paused = false }) => {
     const resize = () => {
       const box = canvas.parentElement.getBoundingClientRect()
       if (!(box.width > 0 && box.height > 0)) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      // The source stills are 752×416; past 1× the extra pixels are just
+      // upscaled blur, and a full-screen canvas at 1.5× costs 2.25× the fill
+      // of the same picture at 1×. This is what keeps the film's per-frame
+      // blit cheap on high-DPI screens without any visible loss.
+      const dpr = 1
       canvas.width = Math.round(box.width * dpr)
       canvas.height = Math.round(box.height * dpr)
       ctx.imageSmoothingEnabled = true

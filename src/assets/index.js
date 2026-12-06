@@ -33,11 +33,11 @@ import LittleLuxuries from "./thumbs/littleluxuries.webp";
 import AuraCover from "./thumbs/auracover.webp";
 import Decorum from "./thumbs/decorum.webp";
 import ElectricLove from "./thumbs/electriclove.webp";
-import AuraCoverVideo from "./videos/auracover.webm";
-import DecorumVideo from "./videos/decorum.webm";
-import ElectricLoveVideo from "./videos/electriclove.webm";
-import InsightFlowVideo from "./videos/insightflow.webm";
-import LittleLuxuriesVideo from "./videos/littleluxuries.webm";
+import AuraCoverVideo from "./videos/auracover.mp4";
+import DecorumVideo from "./videos/decorum.mp4";
+import ElectricLoveVideo from "./videos/electriclove.mp4";
+import InsightFlowVideo from "./videos/insightflow.mp4";
+import LittleLuxuriesVideo from "./videos/littleluxuries.mp4";
 
 
 

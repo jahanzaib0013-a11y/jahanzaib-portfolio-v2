@@ -3,8 +3,11 @@ import { motion } from 'framer-motion'
 
 import { fadeIn } from '../utils/motion'
 import { motionGated } from '../utils/gsapClient'
+import { heavyMediaEnabled } from '../utils/scroll'
 import wipeReveal01 from '../assets/videos/wipe-reveal-01.mp4'
+import wipeReveal01Poster from '../assets/videos/wipe-reveal-01-poster.webp'
 import wipeReveal02 from '../assets/videos/wipe-reveal-02.mp4'
+import wipeReveal02Poster from '../assets/videos/wipe-reveal-02-poster.webp'
 
 
 import { SectionWrapper } from '../hoc'
@@ -53,8 +56,8 @@ const STATS = [
 // until their real recordings exist. A 'mock' entry swaps to a 'video'/'image'
 // entry in one line — nothing else reads this list.
 const WIPE_MEDIA = [
-  { type: 'video', src: wipeReveal01 },
-  { type: 'video', src: wipeReveal02, fit: 'blurred' },
+  { type: 'video', src: wipeReveal01, poster: wipeReveal01Poster },
+  { type: 'video', src: wipeReveal02, poster: wipeReveal02Poster, fit: 'blurred' },
   { type: 'mock', variant: 'terminal', seed: 'agentic-runs' },
   { type: 'mock', variant: 'blueprint', seed: 'system-design' },
 ]
@@ -62,10 +65,13 @@ const WIPE_MEDIA = [
 // The wipe clips are background texture for a section far below the fold, yet
 // `autoplay` makes the browser fetch them during the hero's first paint. Hold
 // the source back until About is within 600px: the initial page never pays for
-// the clips, and they are ready before the reader can wipe the canvas.
-const LazyVideo = ({ src, className }) => {
+// the clips, and they are ready before the reader can wipe the canvas. On a
+// slow or metered connection the clip is replaced by its 4-8 KB poster: the
+// scratch still reveals a picture instead of a blank sheet.
+const LazyVideo = ({ src, poster, className }) => {
   const ref = useRef(null)
   const [armed, setArmed] = useState(false)
+  const [allowed] = useState(() => heavyMediaEnabled())
 
   useEffect(() => {
     const node = ref.current
@@ -85,10 +91,15 @@ const LazyVideo = ({ src, className }) => {
     return () => io.disconnect()
   }, [])
 
+  if (!allowed) {
+    return <img src={poster} alt='' className={className} aria-hidden='true' />
+  }
+
   return (
     <video
       ref={ref}
       src={armed ? src : undefined}
+      poster={poster}
       autoPlay={armed}
       muted
       loop
@@ -166,11 +177,13 @@ const About = () => {
                     {WIPE_MEDIA[i].fit === 'blurred' && (
                       <LazyVideo
                         src={WIPE_MEDIA[i].src}
+                        poster={WIPE_MEDIA[i].poster}
                         className='pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl'
                       />
                     )}
                     <LazyVideo
                       src={WIPE_MEDIA[i].src}
+                      poster={WIPE_MEDIA[i].poster}
                       className={`pointer-events-none absolute inset-0 w-full h-full ${
                         WIPE_MEDIA[i].fit === 'blurred' ? 'object-contain' : 'object-cover'
                       } ${WIPE_MEDIA[i].fit !== 'blurred' && motionGated() ? 'ken-burns' : ''}`}

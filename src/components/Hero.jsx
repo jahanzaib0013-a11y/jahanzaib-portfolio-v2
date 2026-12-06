@@ -54,14 +54,9 @@ const Hero = () => {
   // on its own. Never true at the same time as `theater` — the scrub rule and the
   // auto rule are mutually exclusive by construction. Reduced-motion changes come
   // free: `useReducedMotion` above already re-renders this component.
-  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 899px)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 899px)')
-    const on = () => setNarrow(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
-  const filmAuto = narrow && stageFilmAutoEnabled()
+  // Wide screens scrub the film inside the short pin; narrow ones play it on a
+  // clock. Reduced-motion changes come free: `useReducedMotion` re-renders this.
+  const filmAuto = stageFilmAutoEnabled()
   // The film is worth painting only while the hero is on screen; off it the auto
   // clock parks instead of easing a canvas nobody can see.
   const sectionRef = useRef(null)
@@ -78,19 +73,61 @@ const Hero = () => {
     : undefined
   // If the 3D scan can't load, the portrait is still a usable specimen plate.
   const [modelFailed, setModelFailed] = useState(false)
-  // On a metered or slow connection the 1.7 MB GLB is not worth the wait: the
+  // On a metered or slow connection the 3D scene is not worth the wait: the
   // portrait below is a 19 KB WebP and reads as the same plate.
   const [modelEnabled] = useState(() => heavyMediaEnabled())
+  const [modelReady, setModelReady] = useState(false)
+  // The canvas chunk carries three.js plus the meshopt decoder, and the GLB is
+  // another 555 KB. Mount it after the first paint instead of making the
+  // headline and film wait for it. The portrait holds the plate until then.
+  const [showModel, setShowModel] = useState(false)
   const modelUnavailable = modelFailed || !modelEnabled
+  const showCanvas = !modelUnavailable && showModel
   // Read off the loaded asset itself, so the spec block can never drift from the model.
   const [specs, setSpecs] = useState(null)
+
+  useEffect(() => {
+    if (!modelEnabled) return undefined
+    let idleId = 0
+    let timerId = 0
+    let rafId = 0
+    const start = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => setShowModel(true), { timeout: 900 })
+      } else {
+        timerId = window.setTimeout(() => setShowModel(true), 200)
+      }
+    }
+    // Two frames: the first paint of the headline and film gets the main thread.
+    rafId = window.requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame(start)
+    })
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId)
+      if (timerId) window.clearTimeout(timerId)
+    }
+  }, [modelEnabled])
 
   // Stable identities: the loader effect keys on these, and a re-render must not
   // re-fetch the GLB.
   const handleModelError = useCallback(() => setModelFailed(true), [])
-  const handleSpecs = useCallback((next) => setSpecs(next), [])
+  const handleSpecs = useCallback((next) => {
+    setSpecs(next)
+    setModelReady(true)
+  }, [])
 
-  const caption = modelUnavailable ? 'Fig. 01' : 'Fig. 01 · 3D scan';
+  const caption = modelReady ? 'Fig. 01 · 3D scan' : 'Fig. 01'
+
+  const portrait = (
+    <img
+      src={jahanzaib}
+      alt='Portrait of Jahanzaib'
+      width={264}
+      height={264}
+      className='w-full aspect-square object-cover rounded-[3px]'
+    />
+  )
 
   return (
     <>
@@ -204,28 +241,29 @@ const Hero = () => {
             <div data-card style={cardFade}>
             <figure className='w-[220px] sm:w-[264px] [@media(max-height:760px)]:w-[216px]'>
               <Plate>
-                {modelUnavailable ? (
-                  <img
-                    src={jahanzaib}
-                    alt='Portrait of Jahanzaib'
-                    width={264}
-                    height={264}
-                    className='w-full aspect-square object-cover rounded-[3px]'
-                  />
-                ) : (
-                  <Suspense
-                    fallback={
-                      <div className='w-full aspect-square rounded-[3px] bg-paper' aria-hidden='true' />
-                    }
+                <div className='relative w-full aspect-square'>
+                  {showCanvas && (
+                    <Suspense fallback={null}>
+                      <HeroModelCanvas
+                        reducedMotion={!!reduce}
+                        onError={handleModelError}
+                        onSpecs={handleSpecs}
+                        visible={!!heroVisible}
+                      />
+                    </Suspense>
+                  )}
+                  {/* The portrait holds the plate until the GLB has actually
+                      produced a frame, not just until the chunk loaded. On a
+                      slow connection the canvas would otherwise show an empty
+                      square for the length of the model download. */}
+                  <div
+                    className='absolute inset-0 transition-opacity duration-300'
+                    style={{ opacity: modelReady ? 0 : 1, pointerEvents: modelReady ? 'none' : undefined }}
+                    aria-hidden={modelReady}
                   >
-                    <HeroModelCanvas
-                      reducedMotion={!!reduce}
-                      onError={handleModelError}
-                      onSpecs={handleSpecs}
-                      visible={!!heroVisible}
-                    />
-                  </Suspense>
-                )}
+                    {portrait}
+                  </div>
+                </div>
               </Plate>
               <figcaption className='mt-3 flex items-baseline justify-between gap-3 font-mono text-eyebrow uppercase text-mute'>
                 <span>{caption}</span>
@@ -234,7 +272,7 @@ const Hero = () => {
                   Open to roles
                 </span>
               </figcaption>
-              {!modelUnavailable && specs && (
+              {modelReady && specs && (
                 <dl className='mt-4 pt-4 border-t border-rule font-mono text-eyebrow uppercase'>
                   {[
                     ['Geometry', `${count(specs.verts)} verts · ${count(specs.tris)} tris`],
@@ -249,7 +287,7 @@ const Hero = () => {
                   ))}
                 </dl>
               )}
-              {!modelUnavailable && (
+              {modelReady && (
                 <span className='sr-only'>
                   Interactive 3D scan of Jahanzaib, facing forward and turning with
                   the cursor.

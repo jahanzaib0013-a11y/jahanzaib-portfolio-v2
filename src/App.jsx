@@ -1,22 +1,14 @@
-import { BrowserRouter } from "react-router-dom";
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
-import {
-  About,
-  ArchitectureShowcase,
-  Blog,
-  Contact,
-  Cursor,
-  Experience,
-  Hero,
-  Marquee,
-  Mascot,
-  Navbar,
-  Statement,
-  Tech,
-  Works,
-  WhatsAppButton,
-  Footer
-} from "./components";
+import { Cursor, Footer, Mascot, Navbar, WhatsAppButton } from './components'
+import ScrollToTop from './components/ScrollToTop'
+import Home from './pages/Home'
+
+// The blog pages are routes of their own, so their weight (the markdown
+// parser, the article bodies) is fetched only when a reader goes there.
+const BlogIndex = lazy(() => import('./pages/BlogIndex'))
+const BlogPost = lazy(() => import('./pages/BlogPost'))
 
 const App = () => {
   return (
@@ -25,22 +17,16 @@ const App = () => {
         {/* One stacking context above the fixed plate layer, so every section —
             positioned or not — paints over the background instead of under it. */}
         <div className='relative z-10'>
-          <div>
-            <Navbar />
-            <Hero />
-          </div>
-          <Marquee />
-          <About />
-          <ArchitectureShowcase />
-          {/* Dark moment #1 — the manifesto band between the desk sections. */}
-          <Statement />
-          <Tech />
-          <Experience />
-          <Works />
-          <Blog />
-          <div>
-            <Contact />
-          </div>
+          <Navbar />
+          <ScrollToTop />
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path='/' element={<Home />} />
+              <Route path='/blog' element={<BlogIndex />} />
+              <Route path='/blog/:slug' element={<BlogPost />} />
+              <Route path='*' element={<Home />} />
+            </Routes>
+          </Suspense>
           <Footer />
         </div>
         {/* Page-wide overlays live out here, not inside the z-10 content block:
@@ -52,7 +38,7 @@ const App = () => {
         <WhatsAppButton />
       </div>
     </BrowserRouter>
-  );
+  )
 }
 
-export default App;
+export default App

@@ -1,11 +1,21 @@
-import structured from '../blog/structured-llm-output.md?raw'
-import payments from '../blog/payment-pipeline-aws.md?raw'
-import rag from '../blog/rag-in-production.md?raw'
-import coverLlm from '../assets/blog/cover-llm.webp'
-import coverPayments from '../assets/blog/cover-payments.webp'
-import coverRag from '../assets/blog/cover-rag.webp'
+import coverLlm from '../assets/blog/cover-llm-v2.webp'
+import coverPayments from '../assets/blog/cover-payments-v2.webp'
+import coverRag from '../assets/blog/cover-rag-v2.webp'
 
-const REPO = 'https://github.com/jahanzaib0013-a11y/dev-blog/blob/main/posts'
+export const BLOG_REPO = 'https://github.com/jahanzaib0013-a11y/dev-blog/blob/main/posts'
+
+// The article bodies are markdown, and only needed once a reader opens one.
+// Globbing them lazily keeps ~50 KB of prose plus the markdown parser out of
+// the first bundle; the card grid only needs the metadata below.
+const articleFiles = import.meta.glob('../blog/*.md', {
+  query: '?raw',
+  import: 'default',
+})
+
+export const loadBlogContent = async (slug) => {
+  const load = articleFiles[`../blog/${slug}.md`]
+  return load ? load() : ''
+}
 
 export const blogs = [
   {
@@ -17,8 +27,7 @@ export const blogs = [
     readTime: '5 min read',
     tag: 'AI / LLMs',
     cover: coverLlm,
-    content: structured,
-    url: `${REPO}/structured-llm-output.md`,
+    url: `${BLOG_REPO}/structured-llm-output.md`,
   },
   {
     slug: 'payment-pipeline-aws',
@@ -29,8 +38,7 @@ export const blogs = [
     readTime: '6 min read',
     tag: 'Backend / AWS',
     cover: coverPayments,
-    content: payments,
-    url: `${REPO}/payment-pipeline-aws.md`,
+    url: `${BLOG_REPO}/payment-pipeline-aws.md`,
   },
   {
     slug: 'rag-in-production',
@@ -41,7 +49,6 @@ export const blogs = [
     readTime: '6 min read',
     tag: 'AI / LLMs',
     cover: coverRag,
-    content: rag,
-    url: `${REPO}/rag-in-production.md`,
+    url: `${BLOG_REPO}/rag-in-production.md`,
   },
 ]

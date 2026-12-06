@@ -3,12 +3,14 @@ import Marquee from './Marquee';
 import Mascot from './Mascot';
 import Navbar from './Navbar';
 import About from './About';
-import ArchitectureShowcase from './ArchitectureShowcase';
+import KnowledgeMap from './KnowledgeMap';
 import Statement from './Statement';
 import Tech from './Tech';
 import Experience from './Experience';
 import Works from './Works';
 import Blog from './Blog';
+import Collaboration from './Collaboration';
+import Discussions from './Discussions';
 import WhatsAppButton from './WhatsAppButton';
 import Feedbacks from './Feedbacks';
 import Contact from './Contact';
@@ -25,12 +27,14 @@ export {
   Mascot,
   Navbar,
   About,
-  ArchitectureShowcase,
+  KnowledgeMap,
   Statement,
   Tech,
   Experience,
   Works,
   Blog,
+  Collaboration,
+  Discussions,
   WhatsAppButton,
   Feedbacks,
   Contact,

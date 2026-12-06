@@ -32,3 +32,5 @@ skills-lock.json
 *.njsproj
 *.sln
 *.sw?
+
+scripts/.build/

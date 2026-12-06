@@ -19,6 +19,35 @@ const Arrow = () => (
   </svg>
 );
 
+const glyph = {
+  width: 20,
+  height: 20,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.7,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+};
+const CalendarIcon = () => (
+  <svg {...glyph}>
+    <rect x='3' y='5' width='18' height='16' rx='2' />
+    <path d='M8 3v4M16 3v4M3 10h18' />
+  </svg>
+);
+const MailIcon = () => (
+  <svg {...glyph}>
+    <rect x='3' y='5' width='18' height='14' rx='2' />
+    <path d='m3 7 9 6 9-6' />
+  </svg>
+);
+const PhoneIcon = () => (
+  <svg {...glyph}>
+    <path d='M5 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L15 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z' />
+  </svg>
+);
+
 // The CTA leans a few pixels toward the cursor while it is nearby — the last
 // bit of life before the credits. Wide, calm, mouse-driven screens only; on
 // touch and under reduced motion the button simply sits still.
@@ -64,16 +93,19 @@ function useMagnetic(elRef) {
   }, [elRef]);
 }
 
-const Row = ({ label, title, detail, action, secondary }) => (
-  <div className='grid grid-cols-1 md:grid-cols-[168px_1fr_auto] gap-x-10 gap-y-3 py-7 border-t border-rule'>
-    <p className='font-mono text-eyebrow uppercase text-blueprint pt-1'>{label}</p>
-
-    <div className='min-w-0'>
-      <p className='text-[0.9375rem] font-medium text-ink'>{title}</p>
-      <p className='mt-1 text-caption text-graphite break-words'>{detail}</p>
+const Channel = ({ icon, label, value, detail, action, secondary }) => (
+  <div className='flex flex-col rounded-card border border-rule bg-surface p-5 sm:p-6'>
+    <div className='flex items-start justify-between gap-3'>
+      <span className='grid h-10 w-10 place-items-center rounded-card border border-rule bg-paper text-blueprint'>
+        {icon}
+      </span>
+      <p className='pt-1 font-mono text-eyebrow uppercase text-mute'>{label}</p>
     </div>
 
-    <div className='flex flex-wrap items-center gap-x-5 gap-y-2 md:justify-end'>
+    <p className='mt-5 break-words font-display text-h3 text-ink'>{value}</p>
+    <p className='mt-2 text-caption text-graphite'>{detail}</p>
+
+    <div className='mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-2 pt-6'>
       {secondary}
       {action}
     </div>
@@ -112,17 +144,18 @@ const Contact = () => {
       </div>
 
       <SectionHead
-        index='07'
+        index='09'
         title='Get in touch'
         meta='Replies within a day'
         blurb='Hiring, or have a production AI project that needs building end to end? Pick whichever channel suits you.'
       />
 
-      <motion.div variants={fadeIn('', '', 0.1, 1)}>
-        <Row
+      <motion.div variants={fadeIn('', '', 0.1, 1)} className='grid gap-4 md:grid-cols-3'>
+        <Channel
+          icon={<CalendarIcon />}
           label='Schedule'
-          title='30-minute call'
-          detail='Pick a slot — a Google Meet invite is sent automatically.'
+          value='30-minute call'
+          detail='Pick a slot - a Google Meet invite is sent automatically.'
           action={
             <a
               ref={ctaRef}
@@ -136,10 +169,11 @@ const Contact = () => {
           }
         />
 
-        <Row
+        <Channel
+          icon={<MailIcon />}
           label='Email'
-          title={EMAIL}
-          detail='Best for role specs, project scope and anything with attachments.'
+          value={EMAIL}
+          detail='Best for role specs, project scope and attachments.'
           secondary={
             <button
               type='button'
@@ -157,10 +191,11 @@ const Contact = () => {
         />
         <span aria-live='polite' className='sr-only'>{copied ? "Email address copied" : ""}</span>
 
-        <Row
+        <Channel
+          icon={<PhoneIcon />}
           label='Phone'
-          title={PHONE_DISPLAY}
-          detail='Call or WhatsApp, weekdays 10:00–19:00 PKT.'
+          value={PHONE_DISPLAY}
+          detail='Call or WhatsApp, weekdays 10:00-19:00 PKT.'
           action={
             <a href={`tel:${PHONE}`} className={linkCls}>
               Call <Arrow />

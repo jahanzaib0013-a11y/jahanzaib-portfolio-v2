@@ -28,7 +28,8 @@ export const usePinnedStack = (containerRef, selector = '.stack-card', version) 
       scrollTrigger: {
         trigger: container,
         start: 'top 15%',
-        end: `+=${cards.length * 60}%`,
+        // 35% a card: the stack still reads, without the long pinned corridor.
+        end: `+=${cards.length * 35}%`,
         pin: true,
         anticipatePin: 1,
         scrub: 0.8,

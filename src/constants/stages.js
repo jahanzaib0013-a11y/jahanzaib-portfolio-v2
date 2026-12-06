@@ -2,12 +2,13 @@ import insightflow from '../assets/thumbs/insightflow.webp'
 import auracover from '../assets/thumbs/auracover.webp'
 import decorum from '../assets/thumbs/decorum.webp'
 import littleluxuries from '../assets/thumbs/littleluxuries.webp'
-import coverLlm from '../assets/blog/cover-llm.webp'
-import coverPayments from '../assets/blog/cover-payments.webp'
+import coverLlm from '../assets/blog/cover-llm-v2.webp'
+import coverPayments from '../assets/blog/cover-payments-v2.webp'
+import coverRag from '../assets/blog/cover-rag-v2.webp'
 import jahanzaib from '../assets/jahanzaib.webp'
 
-import insightflowVideo from '../assets/videos/insightflow.webm'
-import littleluxuriesVideo from '../assets/videos/littleluxuries.webm'
+import insightflowVideo from '../assets/videos/insightflow.mp4'
+import littleluxuriesVideo from '../assets/videos/littleluxuries.mp4'
 
 /**
  * Section plates for <ScrollStage />.
@@ -80,6 +81,7 @@ const PLATES = [
     caption: 'Studio · generated sequence',
     poster: jahanzaib,
     pin: '',
+    // noPin stays off: a short pin is the point - scroll drives the film again.
     // The Grok clip upsampled to 48 fps with ffmpeg's motion-compensated
     // interpolator (`minterpolate=mi_mode=mci:mc_mode=aobmc:me_mode=bidir`),
     // giving 287 stills for the same 6-second travel (was 145 at native 24 fps).
@@ -91,11 +93,13 @@ const PLATES = [
     frameCount: 287,
     frameWidth: 752,
     frameHeight: 416,
-    pxPerFrame: 10,
-    leadPx: 220,
-    washPx: 320,
-    cardPx: 260,
-    holdPx: 1000,
+    pxPerFrame: 4,
+    leadPx: 150,
+    washPx: 160,
+    cardPx: 100,
+    // Two screens of travel, not five: scroll still drives the film, but it is
+    // a moment on the way down, not a corridor to get through.
+    holdPx: 0,
     veil: 0.62,
   },
   {
@@ -143,6 +147,20 @@ const PLATES = [
     frameCount: 0,
   },
   {
+    id: 'collaboration',
+    caption: 'Collaboration · notes plate',
+    poster: coverRag,
+    pin: '',
+    frameCount: 0,
+  },
+  {
+    id: 'discussions',
+    caption: 'Discussions · portrait plate',
+    poster: jahanzaib,
+    pin: '',
+    frameCount: 0,
+  },
+  {
     id: 'contact',
     caption: 'Closing · payments cover',
     poster: coverPayments,
@@ -167,7 +185,15 @@ const withDistances = (plate) => {
   const leadPx = plate.leadPx ?? 0
   const tailPx =
     plate.tailPx ?? (plate.washPx ?? 0) + (plate.cardPx ?? 0) + (plate.holdPx ?? 0)
-  return { ...plate, leadPx, scrubPx, tailPx, pinPx: leadPx + scrubPx + tailPx }
+  return {
+    ...plate,
+    leadPx,
+    scrubPx,
+    tailPx,
+    // A plate can opt out of pinning (the hero does): the film keeps its whole
+    // timeline for the auto clock, but the page never stops scrolling for it.
+    pinPx: plate.noPin ? 0 : leadPx + scrubPx + tailPx,
+  }
 }
 
 export const stagePlates = PLATES.map(withDistances)
